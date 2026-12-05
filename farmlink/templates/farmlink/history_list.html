@@ -1,0 +1,12 @@
+{% extends base %}
+{% load farmlink_tags %}
+{% block title %}{{ title }} | Farm Link{% endblock %}
+{% block back %}<a class="hbtn" href="{% if farmer_view %}{% url 'farmlink:farmer_history' %}{% else %}{% url 'farmlink:history' %}{% endif %}">← 戻る</a>{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block content %}<div class="note">新しい順</div>
+<table class="list"><tr><th>日時</th>{% if kind == 'use' %}<th>区分</th>{% endif %}<th>品名</th><th class="r">数量</th>{% if kind == 'in' %}<th class="r">原価</th><th class="r">サイン</th>{% endif %}{% if not farmer_view %}<th class="r">担当</th>{% endif %}</tr>
+{% for t in rows %}<tr><td class="sub">{{ t.created_at|date:"n/j H:i" }}</td>{% if kind == 'use' %}<td><span class="tag {{ t.kind }}">{{ t.get_kind_display }}</span></td>{% endif %}
+<td class="bold">{% if farmer_view %}{{ t.product.name }}{% else %}{{ t.product.display_name }}{% endif %}</td><td class="r">{{ t.quantity }}{{ t.product.unit }}</td>
+{% if kind == 'in' %}<td class="r sub">{{ t.cost|yen }}</td><td class="r" style="color:var(--green)">{% if t.receipt.signature %}あり{% else %}—{% endif %}</td>{% endif %}
+{% if not farmer_view %}<td class="r sub">{{ t.staff.get_full_name|default:t.staff.username }}</td>{% endif %}</tr>
+{% empty %}<tr><td colspan="6" class="sub">記録はまだありません。</td></tr>{% endfor %}</table>{% endblock %}

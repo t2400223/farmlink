@@ -1,0 +1,47 @@
+{% extends 'farmlink/base_staff.html' %}
+{% load farmlink_tags %}
+{% block title %}入庫登録 | Farm Link{% endblock %}
+{% block back %}<a class="hbtn" href="{% url 'farmlink:menu' %}">← メニュー</a>{% endblock %}
+{% block heading %}入庫登録{% endblock %}
+{% block content %}<div class="cols"><div class="grow">
+<div class="card chips"><span class="label">1. 農家さんを選ぶ</span>
+{% for f in farmers %}<a class="chip {% if farmer and f.id == farmer.id %}on{% endif %}" href="?farmer={{ f.id }}">{{ f.name }}</a>{% empty %}<span class="note">取引先がまだ登録されていません（管理画面から登録）</span>{% endfor %}</div>
+{% if farmer %}
+<form class="card flex" method="post">{% csrf_token %}
+<span class="label">2. 商品を選んで、数を入れる（{{ farmer.name }}さんの商品）</span>
+<div class="chips">{% for p in products %}<label class="chip sq {% if selected and p.id == selected.id %}on{% endif %}"><input type="radio" name="product" value="{{ p.id }}" data-cost="{{ p.cost }}" data-price="{{ p.price }}" {% if selected and p.id == selected.id %}checked{% endif %} style="display:none">{{ p.display_name }}</label>{% endfor %}
+<a class="chip sq dash" href="?new=1">＋ 新しい商品</a></div>
+{{ line_form.product.errors }}
+<div class="grid3">
+<div class="field"><label class="label" for="q">数量</label><input id="q" type="number" name="quantity" min="1" value="{{ line_form.quantity.value|default:'1' }}">{{ line_form.quantity.errors }}</div>
+<div class="field"><label class="label" for="cost">原価（自動で入ります）</label><input id="cost" type="number" name="cost" value="{{ selected.cost|default:'' }}"></div>
+<div class="field"><label class="label" for="price">店頭価格（税込）</label><input id="price" type="number" name="price" value="{{ selected.price|default:'' }}"></div>
+</div>
+<div style="display:flex;gap:12px;align-items:center"><span class="note" style="flex:1">一度登録した商品は、原価と店頭価格が自動で入ります。値段が変わったときだけ書きかえます。</span>
+<button class="btn outline small" type="submit" name="action" value="add">＋ リストに追加</button></div>
+</form>
+{% if show_new %}<form class="card flex" method="post">{% csrf_token %}<input type="hidden" name="action" value="new_product">
+<span class="label">新しい商品を登録（{{ farmer.name }}さん）</span>
+<div class="grid3">
+<div class="field"><label class="label">商品名（例：トマト）</label>{{ product_form.name }}{{ product_form.name.errors }}</div>
+<div class="field"><label class="label">単位</label>{{ product_form.unit }}</div>
+<div class="field"><label class="label">税率</label>{{ product_form.tax_rate }}</div>
+<div class="field"><label class="label">原価（卸値）</label>{{ product_form.cost }}{{ product_form.cost.errors }}</div>
+<div class="field"><label class="label">店頭価格（税込）</label>{{ product_form.price }}{{ product_form.price.errors }}</div>
+<div class="field" style="justify-content:flex-end"><button class="btn small" type="submit">商品を登録</button></div>
+</div></form>{% endif %}
+{% endif %}
+</div>
+<aside class="side card flex"><div class="bold">今回の入庫{% if farmer %}（{{ farmer.name }}）{% endif %}</div>
+{% for p, q in lines %}<form method="post" class="kv">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="index" value="{{ forloop.counter0 }}">
+<span style="color:var(--ink)">{{ p.display_name }}</span><span><b>{{ q }}{{ p.unit }}</b> <span class="sub" style="font-size:13px">{{ p.cost|yen }}</span> <button type="submit" title="消す" style="border:0;background:none;color:var(--sub);cursor:pointer">✕</button></span></form>
+{% empty %}<div class="note">まだありません。左で商品を選んで追加してください。</div>{% endfor %}
+{% if lines %}<div class="kv"><span>原価の合計</span><b>{{ total|yen }}</b></div>{% endif %}
+<div style="flex:1"></div>
+{% if farmer and lines %}<a class="btn" href="{% url 'farmlink:receive_confirm' %}" style="flex-direction:column;line-height:1.3">{{ farmer.name }}さん 終わり<span style="font-size:13px;font-weight:400">→ 確認・サインへ</span></a>{% endif %}
+</aside></div>{% endblock %}
+{% block script %}<script>
+document.querySelectorAll('input[name=product]').forEach(r=>r.addEventListener('change',()=>{
+ document.querySelectorAll('label.chip').forEach(l=>l.classList.remove('on'));r.parentElement.classList.add('on');
+ document.getElementById('cost').value=r.dataset.cost;document.getElementById('price').value=r.dataset.price;}));
+</script>{% endblock %}

@@ -1,0 +1,5 @@
+{% extends 'farmlink/base.html' %}
+{% block header %}<header class="bar">
+{% block back %}<a class="hbtn" href="{% url 'farmlink:menu' %}">← 戻る</a>{% endblock %}
+<h1>{% block heading %}{% endblock %}</h1><span class="meta">{% block meta %}{% endblock %}</span>
+<span class="spacer"></span>{% block right %}{% endblock %}</header>{% endblock %}

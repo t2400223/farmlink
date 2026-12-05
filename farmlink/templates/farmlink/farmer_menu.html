@@ -1,0 +1,6 @@
+{% extends 'farmlink/base_farmer.html' %}
+{% block title %}メニュー | Farm Link{% endblock %}{% block back %}{% endblock %}{% block heading %}{{ farmer.name }}さんのメニュー{% endblock %}
+{% block content %}<div class="note">見たいものを選んでください</div><div class="menu">
+<a class="tile green" href="{% url 'farmlink:farmer_stock' %}"><b>在庫</b><span>預けている商品の残りの数・原価を見る</span></a>
+<a class="tile" href="{% url 'farmlink:farmer_history' %}"><b style="color:var(--blue)">履歴</b><span>売れた・料理に使った記録と、仕入れの記録</span></a></div>
+<div style="flex:1"></div><form method="post" action="{% url 'farmlink:logout' %}">{% csrf_token %}<button class="btn line" type="submit">ログアウト</button></form>{% endblock %}

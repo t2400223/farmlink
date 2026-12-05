@@ -1,0 +1,15 @@
+{% extends 'farmlink/base_staff.html' %}
+{% load farmlink_tags %}
+{% block title %}売上精算 | Farm Link{% endblock %}{% block heading %}売上精算{% endblock %}
+{% block content %}<form method="post" class="cols">{% csrf_token %}<input type="hidden" name="farmer" value="{{ farmer.id }}"><div class="grow">
+<div class="chips"><span class="label" style="width:56px">取引先</span>{% for f in farmers %}<a class="chip {% if f.id == farmer.id %}on{% endif %}" href="?farmer={{ f.id }}">{{ f.name }}</a>{% endfor %}</div>
+<div class="chips"><span class="label" style="width:56px">対象</span><span class="msg" style="background:var(--orange-bg);color:#8A4A00">まだ精算していない取引（{% if last %}前回の精算 {{ last.created_at|date:"n/j" }} のあと{% else %}はじめての精算{% endif %}）</span></div>
+<table class="list"><tr><th>品名</th><th class="r">販売</th><th class="r">自家消費</th><th class="r">合計</th><th class="r">原価</th><th class="r">金額</th></tr>
+{% for r in rows %}<tr><td class="bold">{{ r.product.name }}</td><td class="r">{{ r.sold }}</td><td class="r">{{ r.used }}</td><td class="r bold">{{ r.total_qty }}</td><td class="r sub">{{ r.cost|yen }}</td><td class="r">{{ r.amount|yen }}</td></tr>
+{% empty %}<tr><td colspan="6" class="sub">まだ精算していない取引はありません。</td></tr>{% endfor %}</table>
+<div class="note">販売と自家消費（使った分）だけ支払います。返品・廃棄した分は入りません。原価が途中で変わった商品は、記録したときの原価で計算します。</div></div>
+<aside class="side card flex"><div class="bold">{{ farmer.name }}さんへの支払い</div>
+<div class="kv"><span>原価の合計</span><span>{{ sum.subtotal|yen }}</span></div><div class="kv"><span>消費税</span><span>{{ sum.tax|yen }}</span></div>
+<div class="kv"><b>支払額</b><span class="big-total">{{ sum.total|yen }}</span></div>
+{% if rows %}<div class="bold" style="font-size:14px">農家さんのサイン</div>{% include 'farmlink/signature.html' %}{{ form.signature.errors }}
+<button class="btn" type="submit">サインして精算を確定</button>{% endif %}</aside></form>{% endblock %}

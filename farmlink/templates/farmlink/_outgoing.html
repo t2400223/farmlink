@@ -1,0 +1,17 @@
+{% load farmlink_tags %}
+<form method="post" class="cols">{% csrf_token %}<div class="grow">
+<div class="label">1. 商品を選ぶ</div>
+<div class="pgrid">{% for p in products %}<label class="pbtn {% if selected_id == p.id|stringformat:'s' %}on{% endif %}"><input type="radio" name="product" value="{{ p.id }}" data-left="{{ p.left }}" data-name="{{ p.name }}" data-farm="{{ p.farmer.name }}" {% if selected_id == p.id|stringformat:'s' %}checked{% endif %} style="display:none">
+<small>{{ p.farmer.name }}</small><b>{{ p.name }}</b><span class="row"><span>{{ p.price|yen }}</span><span class="{% if p.left <= 2 %}red{% endif %}">残り {{ p.left }}</span></span>{% if show_last %}<span class="row"><span>入庫 {{ p.last_in|date:"n/j"|default:"—" }}</span></span>{% endif %}</label>{% empty %}<div class="note">商品がまだありません。入庫登録から登録してください。</div>{% endfor %}</div>
+{{ form.product.errors }}</div>
+<aside class="side card flex"><div class="label">選んだ商品</div><div id="sel" style="font-size:22px;font-weight:700">—</div><div id="sel2" class="note"></div>
+<div class="label">2. 処理区分</div><div class="seg {{ segclass }}">{% for v, l in form.fields.kind.choices %}<label><input type="radio" name="kind" value="{{ v }}" {% if form.kind.value == v %}checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
+<div class="label">3. 数量</div><div class="qty"><button type="button" onclick="step(-1)">−</button><input type="number" id="qty" name="quantity" min="1" value="{{ form.quantity.value|default:1 }}"><button type="button" onclick="step(1)">＋</button></div>
+{{ form.quantity.errors }}
+{% if with_memo %}<div class="field"><label class="label" for="memo">理由（任意）</label><input type="text" id="memo" name="memo" value="{{ form.memo.value|default:'' }}" style="font-size:15px"></div>{% endif %}
+<div style="flex:1"></div><button class="btn" type="submit">記録する</button></aside></form>
+<script>
+function step(n){const q=document.getElementById('qty');const r=document.querySelector('input[name=product]:checked');const max=r?+r.dataset.left:999;q.value=Math.min(max,Math.max(1,(+q.value||1)+n));}
+function show(r){document.querySelectorAll('.pbtn').forEach(l=>l.classList.remove('on'));r.parentElement.classList.add('on');document.getElementById('sel').textContent=r.dataset.name;document.getElementById('sel2').textContent=r.dataset.farm+' ・ 残り '+r.dataset.left;}
+document.querySelectorAll('input[name=product]').forEach(r=>{r.addEventListener('change',()=>show(r));if(r.checked)show(r);});
+</script>

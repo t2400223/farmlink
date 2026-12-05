@@ -1,0 +1,8 @@
+{% load farmlink_tags %}
+<div class="card" style="padding:4px 18px">
+<div class="kv"><span>残り</span><b>{{ left }} {{ p.unit }}</b></div>
+<div class="kv"><span>預かった数（合計）</span><span>{{ counts.in }} {{ p.unit }}</span></div>
+<div class="kv"><span>販売・自家消費・返品廃棄</span><span>{{ counts.sale }}・{{ counts.use }}・{{ counts.return|add:counts.discard }}</span></div>
+<div class="kv"><span>店頭価格（税込・{{ p.tax_rate }}%）</span><span>{{ p.price|yen }}</span></div>
+<div class="kv"><span>最後の入庫</span><span>{% if last %}{{ last.created_at|date:"n/j" }}（{{ last.quantity }}{{ p.unit }}）{% else %}—{% endif %}</span></div>
+</div>

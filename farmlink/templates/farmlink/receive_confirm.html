@@ -1,0 +1,15 @@
+{% extends 'farmlink/base_staff.html' %}
+{% load farmlink_tags %}
+{% block title %}入庫の確認（サイン） | Farm Link{% endblock %}
+{% block back %}<a class="hbtn" href="{% url 'farmlink:receive' %}">← 入庫登録に戻る</a>{% endblock %}
+{% block heading %}入庫の確認（サイン）{% endblock %}
+{% block content %}<form method="post" class="cols">{% csrf_token %}<div class="grow"><div class="card flex">
+<div class="label">{{ farmer.name }}さん ・ {% now "n月j日（D）" %}の入庫</div>
+<div style="font-size:20px;font-weight:700">この内容でよいか、農家さんに見てもらいます</div>
+<table class="list"><tr><th>品名</th><th class="r">数量</th><th class="r">原価</th><th class="r">金額</th></tr>
+{% for p, q, a in lines %}<tr><td>{{ p.display_name }}</td><td class="r">{{ q }}{{ p.unit }}</td><td class="r sub">{{ p.cost|yen }}</td><td class="r">{{ a|yen }}</td></tr>{% endfor %}
+</table><div class="kv"><span>原価の合計</span><span class="big-total">{{ total|yen }}</span></div>
+<div class="note">まちがいがあれば「← 入庫登録に戻る」で直せます。</div></div></div>
+<aside class="side card flex"><div class="bold">農家さんのサイン</div><div class="note">左の内容でよければ、ここにサインしてもらいます</div>
+{% include 'farmlink/signature.html' %}{{ form.signature.errors }}
+<div style="flex:1"></div><button class="btn" type="submit">サインして入庫を確定</button></aside></form>{% endblock %}

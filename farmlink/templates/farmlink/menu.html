@@ -1,0 +1,13 @@
+{% extends 'farmlink/base_staff.html' %}
+{% block title %}メニュー | Farm Link{% endblock %}
+{% block back %}{% endblock %}{% block heading %}メニュー{% endblock %}
+{% block meta %}担当：{{ user.get_full_name|default:user.username }} ・ {% now "n月j日（D）" %}{% endblock %}
+{% block right %}{% include 'farmlink/logout_button.html' %}{% endblock %}
+{% block content %}<div class="menu">
+<a class="tile big blue" href="{% url 'farmlink:sales' %}"><b>販売・自家消費</b><span>売れた・料理に使った商品を記録する（いちばん使う）</span></a>
+<a class="tile big green" href="{% url 'farmlink:receive' %}"><b>入庫登録</b><span>農家さんが持ってきた商品を記録 → その場でサイン</span></a>
+<a class="tile orange" href="{% url 'farmlink:returns' %}"><b>返品・廃棄</b><span>返す・捨てる商品を記録</span></a>
+<a class="tile" href="{% url 'farmlink:stock' %}"><b>在庫</b><span>残り数・原価の変更</span></a>
+<a class="tile" href="{% url 'farmlink:history' %}"><b>履歴</b><span>使用・販売、仕入れの記録</span></a>
+<a class="tile" href="{% url 'farmlink:settle' %}"><b>売上精算</b><span>農家さんへの支払額を計算</span></a>
+</div>{% endblock %}

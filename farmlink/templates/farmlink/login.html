@@ -1,0 +1,9 @@
+{% extends 'farmlink/base.html' %}
+{% block title %}ログイン | Farm Link{% endblock %}
+{% block content %}<div class="login"><form class="card" method="post">{% csrf_token %}
+<div><div style="font-size:26px;font-weight:700;color:var(--green)">Farm Link</div><div class="note">レストラン アジール 委託品の管理</div></div>
+{% if form.errors %}<div class="msg error">IDかパスワードがちがいます。もう一度入力してください。</div>{% endif %}
+<div class="field"><label class="label" for="id_username">ID</label><input type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}" autocomplete="username" required {% if form.errors %}style="border:2px solid var(--red)"{% endif %}></div>
+<div class="field"><label class="label" for="id_password">パスワード</label><input type="password" name="password" id="id_password" autocomplete="current-password" required style="height:52px;padding:0 14px;border:{% if form.errors %}2px solid var(--red){% else %}1px solid var(--field){% endif %};border-radius:10px;font:inherit;font-size:18px"></div>
+<input type="hidden" name="next" value="{{ next }}">
+<button class="btn" type="submit">ログイン</button></form></div>{% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'farmlink/base_staff.html' %}
+{% load farmlink_tags %}
+{% block title %}商品詳細 | Farm Link{% endblock %}
+{% block back %}<a class="hbtn" href="{% url 'farmlink:stock' %}">← 戻る</a>{% endblock %}{% block heading %}商品詳細{% endblock %}
+{% block content %}<form method="post" class="cols">{% csrf_token %}<div class="grow">
+<div><span style="font-size:28px;font-weight:700">{{ p.name }}</span> <span class="sub">{{ p.farmer.name }}</span></div>
+{% include 'farmlink/_detail_box.html' %}</div>
+<aside class="side card flex"><label class="bold" for="id_cost">原価（卸値）の変更</label><div class="note">いまの原価 {{ p.cost|yen }}</div>
+<div style="display:flex;align-items:center;gap:8px"><span style="font-size:22px">¥</span><input type="number" name="cost" id="id_cost" min="1" value="{{ form.cost.value }}" style="font-size:24px;font-weight:700;border:2px solid var(--green)"></div>
+{{ form.cost.errors }}
+{% if unsettled %}<div class="msg error" style="font-size:13px">まだ精算していない分があります。先に<a href="{% url 'farmlink:settle' %}?farmer={{ p.farmer_id }}">売上精算</a>をしてから変えてください（RFP「いったん支払を行い…」）。</div>{% else %}<div class="note">変えた原価は農家さんの画面にも出ます。</div>{% endif %}
+<div style="flex:1"></div><button class="btn" type="submit">原価を変更する</button></aside></form>{% endblock %}

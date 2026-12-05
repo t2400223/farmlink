@@ -1,0 +1,8 @@
+{% extends 'farmlink/base_staff.html' %}
+{% block back %}{% endblock %}{% block heading %}操作完了{% endblock %}
+{% block content %}<div class="done">
+<div class="check"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#2E6B45" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L19 7"/></svg></div>
+<div style="font-size:26px;font-weight:700">{{ title }}</div>
+<div class="box">{% for l in lines %}{{ l }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>
+<div class="btns"><a class="btn" href="{{ again_url }}">{{ again_label }}</a><a class="btn line" href="{% url 'farmlink:menu' %}">メニューに戻る</a></div>
+</div>{% endblock %}

@@ -1,0 +1,5 @@
+{% extends 'farmlink/base.html' %}
+{% block appclass %}phone{% endblock %}
+{% block header %}<header class="bar">
+{% block back %}<a class="hbtn" href="{% url 'farmlink:farmer_menu' %}">← 戻る</a>{% endblock %}
+<h1>{% block heading %}{% endblock %}</h1></header>{% endblock %}

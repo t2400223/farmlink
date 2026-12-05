@@ -1,0 +1,3 @@
+{% extends 'farmlink/base_staff.html' %}
+{% block title %}返品・廃棄 | Farm Link{% endblock %}{% block heading %}返品・廃棄{% endblock %}
+{% block content %}{% include 'farmlink/_outgoing.html' with segclass='orange' with_memo=True show_last=True %}{% endblock %}

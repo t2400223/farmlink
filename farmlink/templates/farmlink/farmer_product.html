@@ -1,0 +1,7 @@
+{% extends 'farmlink/base_farmer.html' %}
+{% load farmlink_tags %}
+{% block title %}商品詳細 | Farm Link{% endblock %}
+{% block back %}<a class="hbtn" href="{% url 'farmlink:farmer_stock' %}">← 戻る</a>{% endblock %}{% block heading %}商品詳細{% endblock %}
+{% block content %}<div style="font-size:26px;font-weight:700">{{ p.name }}</div>{% include 'farmlink/_detail_box.html' %}
+<div class="card" style="padding:4px 18px"><div class="kv"><span>原価（卸値）</span><b>{{ p.cost|yen }}</b></div></div>
+<div class="note">この画面は見るだけです。原価を変えたいときは、お店の人に伝えてください。</div>{% endblock %}

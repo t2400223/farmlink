@@ -1,0 +1,7 @@
+{% extends base %}
+{% block title %}履歴確認 | Farm Link{% endblock %}{% block heading %}履歴確認{% endblock %}
+{% block content %}<div class="note">見たい履歴を選んでください</div>
+<div class="menu">
+<a class="tile" href="{% if prefix %}{% url 'farmlink:farmer_history_list' 'use' %}{% else %}{% url 'farmlink:history_list' 'use' %}{% endif %}"><b style="color:var(--blue)">使用・販売</b><span>お客さんに売れた記録と、お店が料理に使った記録</span></a>
+<a class="tile green" href="{% if prefix %}{% url 'farmlink:farmer_history_list' 'in' %}{% else %}{% url 'farmlink:history_list' 'in' %}{% endif %}"><b>仕入れ</b><span>農家さんから預かった（入庫した）記録</span></a>
+</div>{% endblock %}

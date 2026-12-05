@@ -1,0 +1,8 @@
+{% extends 'farmlink/base_farmer.html' %}
+{% load farmlink_tags %}
+{% block title %}在庫管理 | Farm Link{% endblock %}{% block heading %}在庫管理{% endblock %}
+{% block content %}<div class="note">商品を選ぶと、くわしい情報が見られます</div>
+{% for r in rows %}<a class="card" href="{% url 'farmlink:farmer_product' r.p.id %}" style="display:flex;justify-content:space-between;align-items:center;color:inherit;text-decoration:none;padding:14px 16px">
+<span><b style="font-size:18px">{{ r.p.name }}</b><br><span class="note">原価 {{ r.p.cost|yen }} ・ 入庫 {{ r.last_in|date:"n/j"|default:"—" }}</span></span>
+<span style="text-align:right"><span class="note">残り</span><br><b style="font-size:26px" class="{% if r.left <= 2 %}red{% endif %}">{{ r.left }}</b> ›</span></a>
+{% empty %}<div class="note">預けている商品はありません。</div>{% endfor %}{% endblock %}

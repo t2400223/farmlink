@@ -1,0 +1,13 @@
+{% load static %}<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Farm Link{% endblock %}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="{% static 'farmlink/app.css' %}"></head>
+<body><div class="app {% block appclass %}{% endblock %}">
+{% block header %}{% endblock %}
+<main class="page">
+{% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main></div>
+{% block script %}{% endblock %}
+</body></html>
