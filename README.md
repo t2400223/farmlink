@@ -4,12 +4,24 @@
 
 ## 動かし方
 
+Windows：
+
 ```
 py -m venv .venv
-.venv\Scripts\python -m pip install django==6.1.4
+.venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python manage.py migrate
 .venv\Scripts\python manage.py seed_demo      # お試しデータ
 .venv\Scripts\python manage.py runserver
+```
+
+Linux・Mac（大学の演習室の PC など）：
+
+```
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py seed_demo
+.venv/bin/python manage.py runserver
 ```
 
 ブラウザで http://127.0.0.1:8000/ を開く。
@@ -26,6 +38,29 @@ py -m venv .venv
 ```
 .venv\Scripts\python manage.py test farmlink
 ```
+
+## 授業サーバへのデプロイ（チーム C2）
+
+公開先は http://c2.sdpl2.kki.yamanashi.ac.jp 。c2 はチームで共有しているので、デプロイの前にチームに声をかける。
+
+```
+git remote add dokku dokku@sdpl2.kki.yamanashi.ac.jp:c2   # 最初の1回だけ
+git push origin main      # GitHub に保存
+git push dokku main       # 授業サーバに公開
+```
+
+`git push dokku main` でサーバが次を自動で行う：パッケージのインストール（requirements.txt）、
+collectstatic、`migrate` と `seed_demo`（Procfile の release。データがあれば何もしない）、gunicorn の起動。
+
+| サーバでの設定 | 中身 |
+|---|---|
+| データベース | `/app/data/db.sqlite3`（再デプロイしても消えない） |
+| SECRET_KEY | 環境変数 `DJANGO_SECRET_KEY` か、最初の起動時に `/app/data/secret_key` に作るもの |
+| DEBUG | サーバでは False（`/app/data` があればサーバとみなす） |
+| CSS などの静的ファイル | whitenoise が配信する |
+
+動かないときは `ssh dokku@sdpl2.kki.yamanashi.ac.jp logs c2` でログを見る。
+お試しアカウントのパスワードは README に載っているので、本番で使うときは変えること。
 
 ## ファイルのしくみ
 

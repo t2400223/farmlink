@@ -16,17 +16,35 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# 授業サーバ (Dokku) では /app/data が永続領域。これがあればサーバで動いているとみなす
+DATA_DIR = Path(os.environ.get('FARMLINK_DATA_DIR', '/app/data'))
+ON_SERVER = DATA_DIR.is_dir()
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+
+def _secret_key():
+    # 環境変数があればそれを使う。サーバでは /app/data に一度だけ作って使い回す (Git には入れない)
+    if os.environ.get('DJANGO_SECRET_KEY'):
+        return os.environ['DJANGO_SECRET_KEY']
+    if not ON_SERVER:
+        return 'dev-only-not-secret-change-me'
+    key_file = DATA_DIR / 'secret_key'
+    if not key_file.exists():
+        from django.core.management.utils import get_random_secret_key
+        key_file.write_text(get_random_secret_key())
+        key_file.chmod(0o600)
+    return key_file.read_text().strip()
+
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-not-secret-change-me')
+SECRET_KEY = _secret_key()
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
+# 手元では DEBUG=True、サーバでは DEBUG=False が既定
+DEBUG = os.environ.get('DJANGO_DEBUG', '0' if ON_SERVER else '1') == '1'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = os.environ.get(
+    'DJANGO_ALLOWED_HOSTS', 'c2.sdpl2.kki.yamanashi.ac.jp,localhost,127.0.0.1').split(',')
+CSRF_TRUSTED_ORIGINS = ['http://c2.sdpl2.kki.yamanashi.ac.jp']
 
 
 # Application definition
@@ -43,6 +61,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # DEBUG=False でも CSS などを配信する
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -77,7 +96,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # サーバでは再デプロイしても消えない /app/data に置く
+        'NAME': (DATA_DIR if ON_SERVER else BASE_DIR) / 'db.sqlite3',
     }
 }
 
@@ -117,6 +137,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # collectstatic の集め先 (デプロイ時にサーバが実行する)
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 
 
 # Email
