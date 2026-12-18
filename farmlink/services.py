@@ -2,6 +2,8 @@
 from collections import OrderedDict
 
 from django.db import transaction as db_transaction
+from django.db.models import Max, Q, Sum
+from django.db.models.functions import Coalesce
 
 from .models import Product, Receipt, Settlement, Transaction
 
@@ -72,14 +74,23 @@ def summarize(rows):
     return {'subtotal': subtotal, 'tax': tax, 'total': subtotal + tax}
 
 
-def settle(farmer, staff, signature):
-    """まだ精算していない分を精算し、取引を「精算済み」にする"""
+def unsettled_ids(rows):
+    return sorted(i for r in rows for i in r['ids'])
+
+
+def settle(farmer, staff, signature, shown_ids=None):
+    """まだ精算していない分を精算し、取引を「精算済み」にする。
+    shown_ids は、農家さんがサインしたときに画面に出ていた取引。その間に記録が増えたり
+    取り消されたりして中身が変わっていたら、サインした金額とずれるので確定しない"""
     if not signature:
         raise BusinessError('農家さんのサインがありません。')
     with db_transaction.atomic():
         rows = unsettled(farmer)
         if not rows:
             raise BusinessError('まだ精算していない取引はありません。')
+        if shown_ids is not None and sorted(shown_ids) != unsettled_ids(rows):
+            raise BusinessError('画面を開いたあとに販売・自家消費の記録が変わりました。'
+                                '金額を確かめて、もう一度サインをもらってください。')
         s = summarize(rows)
         settlement = Settlement.objects.create(farmer=farmer, staff=staff, signature=signature, **s)
         ids = [i for r in rows for i in r['ids']]
@@ -99,6 +110,35 @@ def change_cost(product, new_cost):
     return old
 
 
+def change_price(product, new_price):
+    """店頭価格を変える。店頭価格はお店が決めるので、精算していない分があっても変えられる"""
+    if new_price < 1:
+        raise BusinessError('店頭価格は1円以上にしてください。')
+    old = product.price
+    product.price = new_price
+    product.save(update_fields=['price'])
+    return old
+
+
+def cancel_outgoing(t):
+    """打ちまちがえた販売・自家消費・返品・廃棄を取り消す（在庫は自動で元に戻る）。
+    精算した記録は、農家さんのサインした金額が変わるので取り消せない"""
+    if t.kind == Transaction.IN:
+        raise BusinessError('入庫は取り消せません。')
+    if t.settlement_id:
+        raise BusinessError('精算済みの記録は取り消せません。')
+    t.delete()
+
+
 def products_for(farmer=None):
     qs = Product.objects.filter(active=True).select_related('farmer')
     return qs.filter(farmer=farmer) if farmer else qs
+
+
+def products_with_stock(farmer=None):
+    """残りの数（left）と最後の入庫日時（last_in）つきの商品。1回の問い合わせでまとめて計算する"""
+    return products_for(farmer).annotate(
+        left=Coalesce(Sum('transactions__quantity', filter=Q(transactions__kind=Transaction.IN)), 0)
+        - Coalesce(Sum('transactions__quantity', filter=~Q(transactions__kind=Transaction.IN)), 0),
+        last_in=Max('transactions__created_at', filter=Q(transactions__kind=Transaction.IN)),
+    )

@@ -4,4 +4,5 @@
 <div class="menu">
 <a class="tile" href="{% if prefix %}{% url 'farmlink:farmer_history_list' 'use' %}{% else %}{% url 'farmlink:history_list' 'use' %}{% endif %}"><b style="color:var(--blue)">使用・販売</b><span>お客さんに売れた記録と、お店が料理に使った記録</span></a>
 <a class="tile green" href="{% if prefix %}{% url 'farmlink:farmer_history_list' 'in' %}{% else %}{% url 'farmlink:history_list' 'in' %}{% endif %}"><b>仕入れ</b><span>農家さんから預かった（入庫した）記録</span></a>
+<a class="tile orange" href="{% if prefix %}{% url 'farmlink:farmer_history_list' 'out' %}{% else %}{% url 'farmlink:history_list' 'out' %}{% endif %}"><b>返品・廃棄</b><span>農家さんに返した記録と、傷んで捨てた記録</span></a>
 </div>{% endblock %}

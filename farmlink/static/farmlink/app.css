@@ -93,3 +93,8 @@ table.list tr.link:hover td { background: #FAFBF9; }
 .login { flex-grow: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .login .card { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
 .big-total { font-size: 28px; font-weight: 700; }
+/* 販売・自家消費：記録した直後の結果と取り消しボタン */
+.msg.lastrec { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.msg.lastrec form { margin: 0; }
+/* 農家さんの在庫：補充の目安 */
+.tag.refill { background: #FCEBEA; color: var(--red); font-weight: 700; }
