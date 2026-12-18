@@ -1,7 +1,7 @@
 {% extends 'farmlink/base_staff.html' %}
 {% load farmlink_tags %}
 {% block title %}売上精算 | Farm Link{% endblock %}{% block heading %}売上精算{% endblock %}
-{% block content %}<form method="post" class="cols">{% csrf_token %}<input type="hidden" name="farmer" value="{{ farmer.id }}"><div class="grow">
+{% block content %}<form method="post" class="cols">{% csrf_token %}<input type="hidden" name="farmer" value="{{ farmer.id }}"><input type="hidden" name="ids" value="{{ ids }}"><div class="grow">
 <div class="chips"><span class="label" style="width:56px">取引先</span>{% for f in farmers %}<a class="chip {% if f.id == farmer.id %}on{% endif %}" href="?farmer={{ f.id }}">{{ f.name }}</a>{% endfor %}</div>
 <div class="chips"><span class="label" style="width:56px">対象</span><span class="msg" style="background:var(--orange-bg);color:#8A4A00">まだ精算していない取引（{% if last %}前回の精算 {{ last.created_at|date:"n/j" }} のあと{% else %}はじめての精算{% endif %}）</span></div>
 <table class="list"><tr><th>品名</th><th class="r">販売</th><th class="r">自家消費</th><th class="r">合計</th><th class="r">原価</th><th class="r">金額</th></tr>

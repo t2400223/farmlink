@@ -4,13 +4,13 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from . import services
-from .forms import CostForm, NewProductForm, OutgoingForm, ReceiveLineForm, SignatureForm
+from .forms import NewProductForm, OutgoingForm, PriceForm, ReceiveLineForm, SignatureForm
 from .models import Farmer, Product, Profile, Transaction
 from .services import BusinessError
 
@@ -48,9 +48,10 @@ def home(request):
     return HttpResponseForbidden('利用者区分が設定されていません。管理者に連絡してください。')
 
 
-def done(request, title, lines, again_url, again_label='続けて操作する'):
+def done(request, title, lines, again_url, again_label='続けて操作する', cancel=None):
+    """操作完了画面。cancel に取引を渡すと「取り消す」ボタンを出す"""
     return render(request, 'farmlink/done.html', {
-        'title': title, 'lines': lines, 'again_url': again_url, 'again_label': again_label})
+        'title': title, 'lines': lines, 'again_url': again_url, 'again_label': again_label, 'cancel': cancel})
 
 
 # ---------- 店員：メニュー ----------
@@ -104,7 +105,8 @@ def receive(request):
                     messages.success(request, f'「{p.display_name}」を登録しました。数量を入れてリストに追加してください。')
                     return redirect(f"{reverse('farmlink:receive')}?product={p.id}")
         elif request.POST.get('action') == 'remove':
-            idx = int(request.POST.get('index', -1))
+            idx = request.POST.get('index', '')
+            idx = int(idx) if idx.isdigit() else -1
             if 0 <= idx < len(cart['lines']):
                 cart['lines'].pop(idx)
                 _save_cart(request, cart)
@@ -179,8 +181,12 @@ def receive_done(request, pk):
 
 
 # ---------- 店員：販売・自家消費、返品・廃棄 ----------
-def _outgoing(request, kinds, template, url_name):
-    products = list(services.products_for())
+LAST_KEY = 'last_outgoing'  # 販売・自家消費の画面で、直前に記録したもの（取り消し用）
+
+
+def _outgoing(request, kinds, template, url_name, stay):
+    """stay=True（販売・自家消費）は、記録しても画面を移らずに上に結果と「取り消す」を出す。
+    営業中にいちばん使う画面なので、操作完了画面をはさまずにタッチの回数を減らす"""
     form = OutgoingForm(request.POST or None, kinds=kinds, initial={'kind': kinds[0], 'quantity': 1})
     if request.method == 'POST' and form.is_valid():
         d = form.cleaned_data
@@ -190,36 +196,59 @@ def _outgoing(request, kinds, template, url_name):
         except BusinessError as e:
             form.add_error('quantity', str(e))
         else:
+            if stay:
+                request.session[LAST_KEY] = {'id': t.id, 'before': before}
+                return redirect(f"{reverse(url_name)}?product={t.product_id}")
             return done(request, '記録しました',
                         [f'{t.get_kind_display()}　{t.product.display_name} {t.quantity}{t.product.unit}',
                          f'残り {before} → {before - t.quantity}'],
-                        reverse(url_name))
-    for p in products:
-        p.left = p.stock()
-        last = p.last_receipt()
-        p.last_in = last.created_at if last else None
+                        reverse(url_name), cancel=t)
+    last = None
+    if stay and request.method == 'GET' and LAST_KEY in request.session:
+        info = request.session.pop(LAST_KEY)  # 結果は1回だけ出す
+        last = Transaction.objects.select_related('product').filter(pk=info['id']).first()
+        if last:
+            last.before = info['before']
+            last.after = info['before'] - last.quantity
     selected_id = request.POST.get('product') or request.GET.get('product')
-    return render(request, template, {'products': products, 'form': form,
-                                      'selected_id': str(selected_id or ''), 'kinds': kinds})
+    return render(request, template, {'products': services.products_with_stock(), 'form': form,
+                                      'selected_id': str(selected_id or ''), 'kinds': kinds, 'last': last,
+                                      'next': url_name})
 
 
 @staff_only
 def sales(request):
-    return _outgoing(request, [Transaction.SALE, Transaction.USE], 'farmlink/sales.html', 'farmlink:sales')
+    return _outgoing(request, [Transaction.SALE, Transaction.USE], 'farmlink/sales.html', 'farmlink:sales', stay=True)
 
 
 @staff_only
 def returns(request):
-    return _outgoing(request, [Transaction.RETURN, Transaction.DISCARD], 'farmlink/returns.html', 'farmlink:returns')
+    return _outgoing(request, [Transaction.RETURN, Transaction.DISCARD], 'farmlink/returns.html', 'farmlink:returns',
+                     stay=False)
+
+
+CANCEL_BACK = {'farmlink:sales', 'farmlink:returns'}
+
+
+@staff_only
+@require_POST
+def cancel(request, pk):
+    """打ちまちがえた記録を取り消して、元の画面に戻る"""
+    t = get_object_or_404(Transaction.objects.select_related('product'), pk=pk)
+    back = request.POST.get('next') if request.POST.get('next') in CANCEL_BACK else 'farmlink:menu'
+    try:
+        services.cancel_outgoing(t)
+    except BusinessError as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, f'取り消しました：{t.get_kind_display()}　{t.product.display_name} '
+                                  f'{t.quantity}{t.product.unit}（在庫を元に戻しました）')
+    return redirect(back)
 
 
 # ---------- 在庫管理・商品詳細 ----------
 def _stock_rows(farmer=None):
-    rows = []
-    for p in services.products_for(farmer):
-        last = p.last_receipt()
-        rows.append({'p': p, 'left': p.stock(), 'last_in': last.created_at if last else None})
-    return rows
+    return [{'p': p, 'left': p.left, 'last_in': p.last_in} for p in services.products_with_stock(farmer)]
 
 
 def _detail_counts(p):
@@ -237,32 +266,46 @@ def stock(request):
 @staff_only
 def product_detail(request, pk):
     p = get_object_or_404(Product.objects.select_related('farmer'), pk=pk)
-    form = CostForm(request.POST or None, initial={'cost': p.cost})
+    form = PriceForm(request.POST or None, initial={'cost': p.cost, 'price': p.price})
     if request.method == 'POST' and form.is_valid():
+        cost, price = form.cleaned_data['cost'], form.cleaned_data['price']
+        lines = [p.display_name]
         try:
-            old = services.change_cost(p, form.cleaned_data['cost'])
+            # 原価を先に確かめる（精算していない分があると変えられない）。だめなら店頭価格も変えない
+            if cost != p.cost:
+                old = services.change_cost(p, cost)
+                lines.append(f'原価 ¥{old:,} → ¥{p.cost:,}（農家さんの画面にも出ます）')
+            if price != p.price:
+                old = services.change_price(p, price)
+                lines.append(f'店頭価格 ¥{old:,} → ¥{p.price:,}')
         except BusinessError as e:
             form.add_error('cost', str(e))
         else:
-            return done(request, '原価を変更しました',
-                        [p.display_name, f'原価 ¥{old:,} → ¥{p.cost:,}（農家さんの画面にも出ます）'],
-                        reverse('farmlink:stock'))
+            if len(lines) == 1:
+                form.add_error(None, '原価も店頭価格も、いまと同じです。')
+            else:
+                return done(request, '価格を変更しました', lines, reverse('farmlink:stock'))
     return render(request, 'farmlink/product_detail.html', {
         'p': p, 'left': p.stock(), 'counts': _detail_counts(p), 'last': p.last_receipt(), 'form': form,
         'unsettled': p.has_unsettled_usage()})
 
 
 # ---------- 履歴 ----------
+HISTORY_KINDS = {
+    'use': ([Transaction.SALE, Transaction.USE], '使用・販売履歴'),
+    'in': ([Transaction.IN], '仕入履歴'),
+    'out': ([Transaction.RETURN, Transaction.DISCARD], '返品・廃棄履歴'),
+}
+
+
 def _history(request, kind, farmer=None, base='farmlink/base_staff.html'):
     qs = Transaction.objects.select_related('product__farmer', 'staff', 'receipt')
     if farmer:
         qs = qs.filter(product__farmer=farmer)
-    if kind == 'use':
-        qs = qs.filter(kind__in=[Transaction.SALE, Transaction.USE])
-        title = '使用・販売履歴'
-    else:
-        qs = qs.filter(kind=Transaction.IN)
-        title = '仕入履歴'
+    kinds, title = HISTORY_KINDS.get(kind, (None, None))
+    if kinds is None:
+        raise Http404
+    qs = qs.filter(kind__in=kinds)
     return render(request, 'farmlink/history_list.html', {
         'rows': qs[:200], 'kind': kind, 'title': title, 'base': base, 'farmer_view': bool(farmer)})
 
@@ -281,13 +324,18 @@ def history_list(request, kind):
 @staff_only
 def settle(request):
     farmers = Farmer.objects.all()
-    farmer = get_object_or_404(Farmer, pk=request.GET.get('farmer') or request.POST.get('farmer') or
-                               (farmers.first().pk if farmers else 0))
+    if not farmers:
+        messages.error(request, '取引先がまだ登録されていません。')
+        return redirect('farmlink:menu')
+    farmer_id = request.GET.get('farmer') or request.POST.get('farmer') or ''
+    farmer = get_object_or_404(Farmer, pk=farmer_id) if farmer_id.isdigit() else farmers.first()
     rows = services.unsettled(farmer)
     form = SignatureForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
+        # 農家さんがサインしたときに画面に出ていた取引（これと中身がちがえば確定しない）
+        shown = [int(i) for i in request.POST.get('ids', '').split(',') if i.isdigit()]
         try:
-            s = services.settle(farmer, request.user, form.cleaned_data['signature'])
+            s = services.settle(farmer, request.user, form.cleaned_data['signature'], shown_ids=shown)
         except BusinessError as e:
             messages.error(request, str(e))
         else:
@@ -297,7 +345,7 @@ def settle(request):
     last = farmer.settlements.first()
     return render(request, 'farmlink/settle.html', {
         'farmers': farmers, 'farmer': farmer, 'rows': rows, 'sum': services.summarize(rows),
-        'last': last, 'form': form})
+        'ids': ','.join(map(str, services.unsettled_ids(rows))), 'last': last, 'form': form})
 
 
 # ---------- 農家さん（見るだけ） ----------

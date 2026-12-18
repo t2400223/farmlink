@@ -5,4 +5,5 @@
 <div style="font-size:26px;font-weight:700">{{ title }}</div>
 <div class="box">{% for l in lines %}{{ l }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</div>
 <div class="btns"><a class="btn" href="{{ again_url }}">{{ again_label }}</a><a class="btn line" href="{% url 'farmlink:menu' %}">メニューに戻る</a></div>
+{% if cancel %}<form method="post" action="{% url 'farmlink:cancel' cancel.id %}">{% csrf_token %}<input type="hidden" name="next" value="farmlink:returns"><button class="btn line small" type="submit">まちがえたので取り消す</button></form>{% endif %}
 </div>{% endblock %}

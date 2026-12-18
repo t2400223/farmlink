@@ -15,6 +15,7 @@ urlpatterns = [
     path('receive/done/<int:pk>/', views.receive_done, name='receive_done'),
     path('sales/', views.sales, name='sales'),
     path('returns/', views.returns, name='returns'),
+    path('records/<int:pk>/cancel/', views.cancel, name='cancel'),
     path('stock/', views.stock, name='stock'),
     path('stock/<int:pk>/', views.product_detail, name='product_detail'),
     path('history/', views.history, name='history'),

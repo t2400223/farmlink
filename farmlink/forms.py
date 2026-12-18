@@ -29,8 +29,10 @@ class OutgoingForm(forms.Form):
             choices=[c for c in Transaction.KIND_CHOICES if c[0] in kinds], label='処理区分')
 
 
-class CostForm(forms.Form):
-    cost = forms.IntegerField(min_value=1, max_value=99999, label='新しい原価')
+class PriceForm(forms.Form):
+    """商品詳細：原価（農家さんが決める）と店頭価格（お店が決める）の変更"""
+    cost = forms.IntegerField(min_value=1, max_value=99999, label='原価（卸値）')
+    price = forms.IntegerField(min_value=1, max_value=99999, label='店頭価格（税込）')
 
 
 class SignatureForm(forms.Form):

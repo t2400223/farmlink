@@ -106,21 +106,105 @@ class StaffScreenTests(Base):
         self.assertEqual(self.tomato.stock(), 10)
         self.assertEqual(self.nasu.stock(), 4)
 
-    def test_sales_records_and_shows_done(self):
+    def test_sales_stays_on_screen_and_can_be_undone(self):
         self.receive([(self.tomato, 5)])
-        r = self.client.post(reverse('farmlink:sales'), {'product': self.tomato.id, 'kind': 'sale', 'quantity': 2})
-        self.assertContains(r, '記録しました')
-        self.assertContains(r, '残り 5 → 3')
-        # 販売画面で返品はできない
-        self.client.post(reverse('farmlink:sales'), {'product': self.tomato.id, 'kind': 'return', 'quantity': 1})
+        url = reverse('farmlink:sales')
+        r = self.client.post(url, {'product': self.tomato.id, 'kind': 'sale', 'quantity': 2}, follow=True)
+        # 操作完了画面をはさまず、同じ画面の上に結果と「取り消す」が出る
+        self.assertEqual(r.redirect_chain[-1][0], f'{url}?product={self.tomato.id}')
+        self.assertContains(r, '山田農園のトマト 2袋 を記録しました（残り 5 → 3）')
+        self.assertContains(r, '取り消す')
         self.assertEqual(self.tomato.stock(), 3)
+        # 結果は1回だけ出す（再読み込みでは出ない）
+        self.assertNotContains(self.client.get(url), 'を記録しました')
+        # 取り消すと在庫が元に戻る
+        t = Transaction.objects.get(kind=Transaction.SALE)
+        r = self.client.post(reverse('farmlink:cancel', args=[t.id]), {'next': 'farmlink:sales'}, follow=True)
+        self.assertContains(r, '取り消しました')
+        self.assertEqual(self.tomato.stock(), 5)
+        # 販売画面で返品はできない
+        self.client.post(url, {'product': self.tomato.id, 'kind': 'return', 'quantity': 1})
+        self.assertEqual(self.tomato.stock(), 5)
+
+    def test_returns_show_done_with_cancel(self):
+        self.receive([(self.tomato, 5)])
+        r = self.client.post(reverse('farmlink:returns'),
+                             {'product': self.tomato.id, 'kind': 'discard', 'quantity': 1, 'memo': '傷み'})
+        self.assertContains(r, '残り 5 → 4')
+        self.assertContains(r, 'まちがえたので取り消す')
+
+    def test_settled_and_receipt_records_cannot_be_cancelled(self):
+        self.receive([(self.tomato, 5)])
+        sale = services.record_outgoing(self.tomato, Transaction.SALE, 1, self.staff)
+        services.settle(self.yamada, self.staff, SIGN)
+        self.client.post(reverse('farmlink:cancel', args=[sale.id]))
+        self.client.post(reverse('farmlink:cancel', args=[Transaction.objects.get(kind=Transaction.IN).id]))
+        self.assertEqual(Transaction.objects.count(), 2)  # どちらも残っている
+        self.assertEqual(self.client.get(reverse('farmlink:cancel', args=[sale.id])).status_code, 405)
+
+    def test_settle_rejects_if_records_changed_after_opening(self):
+        self.receive([(self.tomato, 5)])
+        services.record_outgoing(self.tomato, Transaction.SALE, 2, self.staff)
+        r = self.client.get(reverse('farmlink:settle'), {'farmer': self.yamada.id})
+        shown = r.context['ids']
+        # 画面を開いたあとに、もう1袋売れた
+        services.record_outgoing(self.tomato, Transaction.SALE, 1, self.staff)
+        r = self.client.post(reverse('farmlink:settle'), {'farmer': self.yamada.id, 'ids': shown, 'signature': SIGN},
+                             follow=True)
+        self.assertContains(r, '記録が変わりました')
+        self.assertEqual(Settlement.objects.count(), 0)
+        # 開き直して、出ている内容にサインすれば確定する
+        shown = self.client.get(reverse('farmlink:settle'), {'farmer': self.yamada.id}).context['ids']
+        self.client.post(reverse('farmlink:settle'), {'farmer': self.yamada.id, 'ids': shown, 'signature': SIGN})
+        self.assertEqual(Settlement.objects.get().subtotal, 3 * 135)
+
+    def test_price_can_change_but_cost_waits_for_settlement(self):
+        self.receive([(self.tomato, 5)])
+        services.record_outgoing(self.tomato, Transaction.SALE, 1, self.staff)
+        url = reverse('farmlink:product_detail', args=[self.tomato.id])
+        r = self.client.post(url, {'cost': 135, 'price': 200})
+        self.assertContains(r, '店頭価格 ¥194 → ¥200')
+        r = self.client.post(url, {'cost': 140, 'price': 210})  # 精算していない分があるので原価は変えられない
+        self.assertContains(r, '先にいまの原価で精算')
+        self.tomato.refresh_from_db()
+        self.assertEqual((self.tomato.cost, self.tomato.price), (135, 200))  # 店頭価格もそのまま
+        self.assertContains(self.client.post(url, {'cost': 135, 'price': 200}), 'いまと同じです')
+
+    def test_history_of_returns_and_bad_input(self):
+        self.receive([(self.tomato, 5)])
+        services.record_outgoing(self.tomato, Transaction.RETURN, 2, self.staff, '売れ残り')
+        r = self.client.get(reverse('farmlink:history_list', args=['out']))
+        self.assertContains(r, '返品・廃棄履歴')
+        self.assertContains(r, '売れ残り')
+        self.assertEqual(self.client.get(reverse('farmlink:history_list', args=['xyz'])).status_code, 404)
+        # おかしな入力でも 500 にならない
+        self.client.get(reverse('farmlink:receive'), {'farmer': self.yamada.id})
+        self.assertEqual(self.client.post(reverse('farmlink:receive'), {'action': 'remove', 'index': 'x'}).status_code,
+                         302)
+        self.assertEqual(self.client.get(reverse('farmlink:settle'), {'farmer': 'abc'}).status_code, 200)
+
+    def test_stock_list_matches_each_product(self):
+        self.receive([(self.tomato, 5), (self.nasu, 3)])
+        services.record_outgoing(self.tomato, Transaction.SALE, 2, self.staff)
+        services.record_outgoing(self.nasu, Transaction.DISCARD, 1, self.staff)
+        for p in services.products_with_stock():
+            self.assertEqual(p.left, p.stock())
+        # 一覧は1回の問い合わせ。商品が増えても回数は変わらない（ログインの確認3回＋一覧1回）
+        with self.assertNumQueries(4):
+            self.client.get(reverse('farmlink:stock'))
+        Product.objects.create(farmer=self.hokuto, name='にんじん', cost=90, price=140)
+        with self.assertNumQueries(4):
+            self.client.get(reverse('farmlink:stock'))
 
     def test_settle_screen(self):
         self.receive([(self.tomato, 5)])
         services.record_outgoing(self.tomato, Transaction.SALE, 2, self.staff)
         r = self.client.get(reverse('farmlink:settle'), {'farmer': self.yamada.id})
         self.assertContains(r, '¥270')
+        # 画面に出ていた取引（ids）がないと確定しない
         self.client.post(reverse('farmlink:settle'), {'farmer': self.yamada.id, 'signature': SIGN})
+        self.assertEqual(Settlement.objects.count(), 0)
+        self.client.post(reverse('farmlink:settle'), {'farmer': self.yamada.id, 'ids': r.context['ids'], 'signature': SIGN})
         self.assertEqual(Settlement.objects.get().total, 270 + 21)
 
     def test_unknown_product_is_404(self):
@@ -141,6 +225,21 @@ class FarmerScreenTests(Base):
     def test_farmer_cannot_use_staff_screens(self):
         self.assertEqual(self.client.get(reverse('farmlink:menu')).status_code, 403)
         self.assertEqual(self.client.post(reverse('farmlink:sales'), {}).status_code, 403)
+        self.receive([(self.tomato, 5)])
+        sale = services.record_outgoing(self.tomato, Transaction.SALE, 1, self.staff)
+        self.assertEqual(self.client.post(reverse('farmlink:cancel', args=[sale.id])).status_code, 403)
+        self.assertTrue(Transaction.objects.filter(pk=sale.pk).exists())
+
+    def test_farmer_sees_own_returns_and_refill_hint(self):
+        self.receive([(self.tomato, 5)])
+        self.receive([(self.potato, 5)], farmer=self.hokuto)
+        services.record_outgoing(self.tomato, Transaction.RETURN, 3, self.staff, '売れ残り')
+        services.record_outgoing(self.potato, Transaction.RETURN, 1, self.staff)
+        r = self.client.get(reverse('farmlink:farmer_history_list', args=['out']))
+        self.assertContains(r, 'トマト')
+        self.assertNotContains(r, 'じゃがいも')
+        r = self.client.get(reverse('farmlink:farmer_stock'))
+        self.assertContains(r, '補充の目安')  # トマトの残りは 2
 
     def test_login_sends_each_role_to_own_menu(self):
         self.client.logout()
